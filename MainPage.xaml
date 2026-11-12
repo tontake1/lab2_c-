@@ -1,0 +1,46 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Lab2Xml.MainPage"
+             Title="XML Аналіз Кадрів">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="30" Spacing="20" MaximumWidthRequest="700" HorizontalOptions="Center">
+            
+            <VerticalStackLayout Spacing="5">
+                <Label Text="Оберіть API для аналізу (Стратегія):" FontAttributes="Bold" />
+                <Picker x:Name="ApiPicker" Title="Натисніть для вибору...">
+                    <Picker.Items>
+                        <x:String>SAX (XmlReader)</x:String>
+                        <x:String>DOM (XmlDocument)</x:String>
+                        <x:String>LINQ to XML (XDocument)</x:String>
+                    </Picker.Items>
+                </Picker>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="5">
+                <Label Text="Оберіть факультет для пошуку:" FontAttributes="Bold" />
+                <Picker x:Name="FacultyPicker" Title="Натисніть для вибору..." />
+            </VerticalStackLayout>
+
+            <Grid ColumnDefinitions="*, *" ColumnSpacing="15" Margin="0,10,0,0">
+                <Button Grid.Column="0" Text="Пошук" Clicked="OnSearchClicked" BackgroundColor="#005A9E" TextColor="White" CornerRadius="5"/>
+                <Button Grid.Column="1" Text="Очистити" Clicked="OnClearClicked" BackgroundColor="#606060" TextColor="White" CornerRadius="5"/>
+            </Grid>
+
+            <Grid ColumnDefinitions="*, *" ColumnSpacing="15">
+                <Button Grid.Column="0" Text="Трансформувати в HTML" Clicked="OnTransformClicked" BackgroundColor="#404040" TextColor="White" CornerRadius="5"/>
+                <Button Grid.Column="1" Text="Вихід з програми" Clicked="OnExitClicked" BackgroundColor="#8A2B2B" TextColor="White" CornerRadius="5"/>
+            </Grid>
+
+            <Label Text="Результати пошуку:" FontAttributes="Bold" Margin="0,15,0,5"/>
+            
+            <Border Stroke="#707070" StrokeThickness="1" BackgroundColor="Transparent" Padding="5">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="5" />
+                </Border.StrokeShape>
+                <Editor x:Name="ResultEditor" IsReadOnly="True" HeightRequest="150" BackgroundColor="Transparent" />
+            </Border>
+            
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
