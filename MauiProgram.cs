@@ -1,24 +1,21 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Maui.LifecycleEvents;
 
-namespace Lab2Xml;
+namespace Kadry;
 
 public static class MauiProgram
 {
-	public static MauiApp CreateMauiApp()
-	{
-		var builder = MauiApp.CreateBuilder();
-		builder
-			.UseMauiApp<App>()
-			.ConfigureFonts(fonts =>
-			{
-				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
-			});
-
-#if DEBUG
-		builder.Logging.AddDebug();
-#endif
-
-		return builder.Build();
-	}
+    public static MauiApp CreateMauiApp() =>
+        MauiApp.CreateBuilder()
+            .UseMauiApp<App>()
+            // Підтвердження при закритті вікна (хрестик або Alt+F4)
+            .ConfigureLifecycleEvents(events => events.AddWindows(windows => windows.OnWindowCreated(window =>
+                window.AppWindow.Closing += async (_, args) =>
+                {
+                    args.Cancel = true;
+                    var page = Application.Current!.Windows[0].Page!;
+                    if (await page.DisplayAlertAsync("Вихід",
+                            "Чи дійсно ви хочете завершити роботу з програмою?", "Так", "Ні"))
+                        Application.Current.Quit();
+                })))
+            .Build();
 }

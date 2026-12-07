@@ -1,138 +1,94 @@
-using Lab2Xml.Strategies;
-using Lab2Xml.Services;
-using System.Xml.Linq;
+namespace Kadry;
 
-namespace Lab2Xml
+// Тільки інтерфейс: уся логіка винесена в окремі класи
+public partial class MainPage : ContentPage
 {
-    public partial class MainPage : ContentPage
+    readonly SearchContext context = new();
+    string path = "";
+
+    public MainPage()
     {
-        private string xmlFilePath;
-        private string xsltFilePath;
-        private string htmlFilePath;
+        InitializeComponent();
+        MethodPicker.ItemsSource = new ISearchStrategy[] { new SaxStrategy(), new DomStrategy(), new LinqStrategy() };
+        MethodPicker.SelectedIndex = 0;
+    }
 
-        public MainPage()
+    async void OnOpen(object? sender, EventArgs e)
+    {
+        var file = await FilePicker.Default.PickAsync();
+        if (file == null) return;
+        try
         {
-            InitializeComponent();
-            SetupFiles();
-            LoadAttributesIntoPicker();
+            path = file.FullPath;
+            LoadFilters();
+            Output.Text = "Відкрито: " + path;
         }
-
-        // Ініціалізація та генерація XML-файлу з різною кількістю атрибутів
-        private void SetupFiles()
+        catch (Exception ex)
         {
-            string docsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            xmlFilePath = Path.Combine(docsPath, "data.xml");
-            xsltFilePath = Path.Combine(docsPath, "template.xsl");
-            htmlFilePath = Path.Combine(docsPath, "output.html");
-
-            if (!File.Exists(xmlFilePath))
-            {
-                // Головний вузол має РІЗНУ кількість атрибутів (вимога 1) і 2-рівневу структуру (вимога 2)
-                string xmlContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<StaffRegistry>
-    <Scientist id=""1"" Faculty=""ФІТ"" Position=""Професор"" Degree=""Доктор наук"">
-        <Name>Іванов Іван Петрович</Name>
-        <Department>Інженерії ПЗ</Department>
-    </Scientist>
-    <Scientist id=""2"" Faculty=""Кібернетики"" Position=""Доцент"">
-        <Name>Коваленко Олена Сергіївна</Name>
-        <Department>Теоретичної кібернетики</Department>
-    </Scientist>
-    <Scientist id=""3"" Faculty=""ФІТ"">
-        <Name>Сидоров Петро Іванович</Name>
-        <Department>Комп'ютерних мереж</Department>
-    </Scientist>
-</StaffRegistry>";
-                File.WriteAllText(xmlFilePath, xmlContent);
-            }
-
-            if (!File.Exists(xsltFilePath))
-            {
-                string xsltContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
-<xsl:stylesheet version=""1.0"" xmlns:xsl=""http://www.w3.org/1999/XSL/Transform"">
-  <xsl:template match=""/"">
-    <html><body>
-      <h2>Штатний розпис науковців</h2>
-      <table border=""1"">
-        <tr><th>П.І.Б.</th><th>Факультет</th><th>Посада</th></tr>
-        <xsl:for-each select=""StaffRegistry/Scientist"">
-          <tr>
-            <td><xsl:value-of select=""Name""/></td>
-            <td><xsl:value-of select=""@Faculty""/></td>
-            <td><xsl:value-of select=""@Position""/></td>
-          </tr>
-        </xsl:for-each>
-      </table>
-    </body></html>
-  </xsl:template>
-</xsl:stylesheet>";
-                File.WriteAllText(xsltFilePath, xsltContent);
-            }
+            path = "";
+            FiltersLayout.Clear();
+            Output.Text = ex.Message;
         }
+    }
 
-        // Підгрузка даних атрибутів (Вимога 1 до інтерфейсу)
-        private void LoadAttributesIntoPicker()
+    // «Підгрузка даних»: списки значень беруться з файлу
+    void LoadFilters()
+    {
+        var all = Find(new Query("", new()));
+        FiltersLayout.Clear();
+        foreach (var name in all.SelectMany(s => s.Attributes.Keys).Distinct())
         {
-            XDocument doc = XDocument.Load(xmlFilePath);
-            var faculties = doc.Descendants("Scientist")
-                               .Select(x => x.Attribute("Faculty")?.Value)
-                               .Where(val => !string.IsNullOrEmpty(val))
-                               .Distinct()
-                               .ToList();
-
-            FacultyPicker.ItemsSource = faculties;
+            var values = all.Where(s => s.Attributes.ContainsKey(name))
+                            .Select(s => s.Attributes[name]).Distinct().Order().ToList();
+            FiltersLayout.Add(new Picker { Title = name, ItemsSource = values, WidthRequest = 250, Margin = 5 });
         }
+    }
 
-        // Пошук з використанням патерну "Стратегія"
-        private void OnSearchClicked(object sender, EventArgs e)
+    List<Scientist> Find(Query query)
+    {
+        context.Strategy = (ISearchStrategy)MethodPicker.SelectedItem!;
+        return context.Search(path, query);
+    }
+
+    void OnSearch(object? sender, EventArgs e)
+    {
+        if (path == "")
         {
-            if (ApiPicker.SelectedIndex == -1 || FacultyPicker.SelectedIndex == -1)
-            {
-                DisplayAlert("Помилка", "Оберіть API та факультет", "OK");
-                return;
-            }
-
-            string selectedFaculty = FacultyPicker.SelectedItem.ToString();
-            IXmlSearchStrategy strategy = null;
-
-            // Відсутність антишаблону магічної кнопки: UI просто обирає контекст, логіка - в класах стратегій
-            switch (ApiPicker.SelectedIndex)
-            {
-                case 0: strategy = new SaxSearchStrategy(); break;
-                case 1: strategy = new DomSearchStrategy(); break;
-                case 2: strategy = new LinqSearchStrategy(); break;
-            }
-
-            List<string> results = strategy.Search(xmlFilePath, selectedFaculty);
-            
-            ResultEditor.Text = results.Count > 0 
-                ? $"Знайдено співробітників:\n- {string.Join("\n- ", results)}" 
-                : "Нікого не знайдено.";
+            Output.Text = "Спочатку відкрийте XML-файл";
+            return;
         }
+        var filters = FiltersLayout.Children.OfType<Picker>()
+            .Where(p => p.SelectedIndex >= 0)
+            .ToDictionary(p => p.Title, p => p.SelectedItem!.ToString()!);
 
-        // Кнопка Clear (Вимога 3 до інтерфейсу)
-        private void OnClearClicked(object sender, EventArgs e)
+        var found = Find(new Query(KeywordEntry.Text ?? "", filters));
+        Output.Text = $"{context.Strategy}. Знайдено: {found.Count}\n\n" + string.Join("\n\n", found);
+    }
+
+    void OnClear(object? sender, EventArgs e)
+    {
+        foreach (var picker in FiltersLayout.Children.OfType<Picker>())
+            picker.SelectedIndex = -1;
+        KeywordEntry.Text = "";
+        Output.Text = "";
+    }
+
+    void OnTransform(object? sender, EventArgs e)
+    {
+        if (path == "")
         {
-            ApiPicker.SelectedIndex = -1;
-            FacultyPicker.SelectedIndex = -1;
-            ResultEditor.Text = string.Empty;
+            Output.Text = "Спочатку відкрийте XML-файл";
+            return;
         }
-
-        // Трансформація у HTML
-        private async void OnTransformClicked(object sender, EventArgs e)
+        try
         {
-            XsltService.Transform(xmlFilePath, xsltFilePath, htmlFilePath);
-            await DisplayAlert("Успіх", $"Файл збережено в: {htmlFilePath}", "OK");
+            var html = Path.ChangeExtension(path, ".html");
+            HtmlTransformer.Transform(path, Path.ChangeExtension(path, ".xsl"), html);
+            Output.Text = "HTML створено: " + html;
         }
-
-        // Підтвердження виходу (Вимога 2 до інтерфейсу)
-        private async void OnExitClicked(object sender, EventArgs e)
+        catch (Exception ex)
         {
-            bool answer = await DisplayAlert("Підтвердження", "Чи дійсно ви хочете завершити роботу з програмою?", "Так", "Ні");
-            if (answer)
-            {
-                Application.Current.Quit();
-            }
+            Output.Text = ex.Message;
         }
     }
 }
